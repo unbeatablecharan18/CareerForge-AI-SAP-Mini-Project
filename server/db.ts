@@ -1,3 +1,4 @@
+import { SnapshotStore } from './snapshot.ts';
 /**
  * CareerForge AI - Relational Database Engine
  * Persistent file-backed relational store with strict schemas, foreign keys, 
@@ -129,17 +130,18 @@ export interface SkillGapItem {
 }
 
 export interface CompatibilityMatch {
+  evidenceSummary?: { required:number; preferred:number; earned:number; optional:number; coaching:'local'|'Gemini' };
   id: string;
   userId: string;
   resumeId: string;
   jobId: string;
   overallScore: number; // 0 - 100
   technicalScore: number;
-  projectScore: number;
-  experienceScore: number;
-  educationScore: number;
-  semanticScore: number;
-  preferredSkillCoverage: number;
+  projectScore?: number;
+  experienceScore?: number;
+  educationScore?: number;
+  semanticScore?: number;
+  preferredSkillCoverage?: number;
   skillGaps: SkillGapItem[];
   strengths: string[];
   weaknesses: string[];
@@ -298,7 +300,7 @@ const DATA_DIR = path.resolve(process.cwd(), 'data');
 const DB_FILE = path.join(DATA_DIR, 'careerforge.db.json');
 
 // Initial in-memory state
-let db: DatabaseSchema = {
+const emptyStore: DatabaseSchema = {
   users: [],
   sessions: [],
   resumes: [],
@@ -313,6 +315,10 @@ let db: DatabaseSchema = {
   adminLogs: [],
 };
 
+let committed = JSON.stringify(emptyStore);
+let db: DatabaseSchema = JSON.parse(committed);
+let sqlite: SnapshotStore | undefined;
+
 // Ensure data directory exists
 if (!fs.existsSync(DATA_DIR)) {
   fs.mkdirSync(DATA_DIR, { recursive: true });
@@ -322,9 +328,15 @@ if (!fs.existsSync(DATA_DIR)) {
 function saveToDisk() {
   const tempFile = `${DB_FILE}.tmp.${Date.now()}`;
   try {
-    fs.writeFileSync(tempFile, JSON.stringify(db, null, 2), 'utf-8');
-    fs.renameSync(tempFile, DB_FILE);
+    const body = JSON.stringify(db);
+    if (sqlite) sqlite.save(body);
+    else {
+      fs.writeFileSync(tempFile, body, {encoding:'utf8', mode:0o600, flush:true});
+      fs.renameSync(tempFile, DB_FILE);
+    }
+    committed = body;
   } catch (err) {
+    db = JSON.parse(committed);
     console.error('Error saving DB to disk:', err);
     if (fs.existsSync(tempFile)) {
       try { fs.unlinkSync(tempFile); } catch (_) {}
@@ -335,14 +347,17 @@ function saveToDisk() {
 
 // Load database from disk
 export function initDatabase() {
-  if (fs.existsSync(DB_FILE)) {
-    try {
-      const data = fs.readFileSync(DB_FILE, 'utf-8');
-      db = readStore(data, db);
-      console.log(`[Database] Loaded CareerForge store from disk (${db.users.length} users)`);
-    } catch (err) {
-      throw new Error('Cannot load CareerForge database. Restore a verified backup before restarting.', { cause: err });
-    }
+  try {
+    const filename = path.join(DATA_DIR,'careerforge.sqlite');
+    if (process.env.CAREERFORGE_STORE === 'sqlite') sqlite ??= new SnapshotStore(filename);
+    else if (fs.existsSync(filename)) throw new Error('SQLite store exists. Set CAREERFORGE_STORE=sqlite to avoid reading stale JSON.');
+    const snapshot = sqlite?.load();
+    const raw = snapshot ?? (fs.existsSync(DB_FILE) ? fs.readFileSync(DB_FILE,'utf8') : JSON.stringify(emptyStore));
+    db = readStore(raw,emptyStore);
+    committed = JSON.stringify(db);
+    if (sqlite && snapshot === undefined) sqlite.save(committed);
+  } catch (err) {
+    throw new Error('Cannot load CareerForge database. Check store configuration and backup.', {cause:err});
   }
 
   // Never create shared accounts or rewrite the store on production startup.

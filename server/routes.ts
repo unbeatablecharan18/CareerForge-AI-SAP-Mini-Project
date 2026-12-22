@@ -1,3 +1,4 @@
+import { disabledDemo } from './guards.ts';
 /**
  * CareerForge AI - API Route Handlers
  * Implements complete RESTful APIs with strict user isolation, input validation,
@@ -128,7 +129,7 @@ apiRouter.post('/auth/login', async (req, res) => {
     const cleanEmail = email.toLowerCase().trim();
     const user = Database.getUserByEmail(cleanEmail);
 
-    if (!user) {
+    if (!user || disabledDemo(user.id)) {
       return res.status(401).json({ error: 'Invalid email or password.' });
     }
 
@@ -732,6 +733,9 @@ apiRouter.post('/interviews/:id/answers', requireAuth, async (req: Authenticated
       roleSeniority: jobProfile?.seniority || 'Mid',
     });
 
+    if (!evaluation) {
+      return res.status(503).json({ error: 'Grading unavailable. Your answer has not been scored. Keep this page open and retry.' });
+    }
     interview.answers[questionId] = answerText;
     interview.evaluations[questionId] = evaluation;
     interview.currentQuestionIndex += 1;

@@ -61,7 +61,7 @@ export const MatchPage: React.FC<MatchPageProps> = ({
         setSelectedResumeId(rId);
         setSelectedJobId(jId);
 
-        if (progressRes.latestMatch) {
+        if (progressRes.latestMatch?.resumeId === rId && progressRes.latestMatch?.jobId === jId) {
           setMatch(progressRes.latestMatch);
         } else if (rId && jId) {
           runCalculation(rId, jId);
@@ -77,6 +77,7 @@ export const MatchPage: React.FC<MatchPageProps> = ({
 
   const runCalculation = async (resumeId: string, jobId: string) => {
     if (!resumeId || !jobId) return;
+    setMatch(null);
     setCalculating(true);
     setError(null);
 
@@ -143,7 +144,7 @@ export const MatchPage: React.FC<MatchPageProps> = ({
           <div className="flex items-center gap-2 w-full sm:w-auto">
             <FileText className="w-4 h-4 text-cyan-400 shrink-0" />
             <div className="text-xs text-slate-400 shrink-0">Resume:</div>
-            <select
+            <select disabled={calculating}
               value={selectedResumeId}
               onChange={e => {
                 setSelectedResumeId(e.target.value);
@@ -163,7 +164,7 @@ export const MatchPage: React.FC<MatchPageProps> = ({
           <div className="flex items-center gap-2 w-full sm:w-auto">
             <Briefcase className="w-4 h-4 text-indigo-400 shrink-0" />
             <div className="text-xs text-slate-400 shrink-0">Target Job:</div>
-            <select
+            <select disabled={calculating}
               value={selectedJobId}
               onChange={e => {
                 setSelectedJobId(e.target.value);
@@ -214,7 +215,37 @@ export const MatchPage: React.FC<MatchPageProps> = ({
       {/* Match Content */}
       {match ? (
         <div className="space-y-8">
-          {/* Main Visuals: Role Fit Breakdown + ATS Analysis */}
+          {match.evidenceSummary ? (
+            <section className="rounded-2xl border border-slate-700 bg-slate-900 p-6">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <h2 className="text-lg font-semibold text-white">Résumé evidence</h2>
+                <span className="text-3xl font-bold text-cyan-300">{match.overallScore}%</span>
+              </div>
+              <div className="my-4 grid gap-3 sm:grid-cols-2">
+                {([['Required',match.evidenceSummary.earned,match.evidenceSummary.required],
+                  ['Preferred',match.evidenceSummary.optional,match.evidenceSummary.preferred]] as const).map(([label,value,count]) =>
+                  <div key={label} className="rounded-xl bg-slate-950 p-4">
+                    <div className="flex justify-between text-sm text-slate-200">
+                      <span>{label}</span><span>{count ? value+' / '+count+' points' : 'None identified'}</span>
+                    </div>
+                    {!!count && <div className="mt-3 h-2 rounded bg-slate-700">
+                      <div className="h-full rounded bg-cyan-400" style={{width:(100*value/count)+'%'}} />
+                    </div>}
+                  </div>)}
+              </div>
+              <p className="text-sm leading-6 text-slate-300">A skill on a short line with an action verb earns one point. A mention earns half. Required skills count twice. This measures wording, not proficiency.</p>
+              <p className="mt-2 text-xs text-slate-400">Practice suggestions use {match.evidenceSummary.coaching === 'Gemini' ? 'Gemini assistance' : 'local templates'}. Review the excerpts below.</p>
+              <details className="mt-4 text-sm text-slate-200">
+                <summary className="cursor-pointer text-cyan-300">Review each skill and next step</summary>
+                {match.skillGaps.map(g=><div key={g.skillName} className="mt-3 border-t border-slate-700 pt-3 break-words">
+                  <strong>{g.jobRequirement}</strong> · {g.status}
+                  <p className="my-1 text-slate-400">{g.evidence}</p>
+                  <p>{g.learningAction}</p>
+                </div>)}
+              </details>
+            </section>
+          ) : (<>
+          <p className="text-sm text-amber-300">Earlier scoring method. Recalculate to see résumé evidence.</p>
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
             <div className="lg:col-span-2">
               <RoleFitComparison
@@ -228,6 +259,7 @@ export const MatchPage: React.FC<MatchPageProps> = ({
             </div>
           </div>
 
+          </>)}
           {/* Interactive Skill Universe */}
           <SkillUniverse
             skills={match.skillGaps}

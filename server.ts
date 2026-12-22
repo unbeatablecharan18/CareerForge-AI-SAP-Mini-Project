@@ -2,15 +2,14 @@
  * CareerForge AI - Production Full-Stack Server
  * Express application mounting Vite middlewares in development and serving static dist in production.
  */
+import 'dotenv/config';
 import express from 'express';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import cookieParser from 'cookie-parser';
-import dotenv from 'dotenv';
 import { initDatabase } from './server/db.js';
 import { apiRouter } from './server/routes.js';
 
-dotenv.config();
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -29,7 +28,7 @@ app.use(cookieParser());
 
 // Startup environment validation
 if (!process.env.GEMINI_API_KEY) {
-  console.warn('[Warning] GEMINI_API_KEY is not defined in the environment. AI model calls will use fallback processing.');
+  console.warn('[Warning] GEMINI_API_KEY is not defined in the environment. Answer grading is unavailable. Other AI features may use fallback processing.');
 } else {
   console.log('[AI] GEMINI_API_KEY detected successfully.');
 }

@@ -1,3 +1,4 @@
+import {Practice} from '../components/Practice.tsx';
 import { SqlPractice } from '../components/SqlPractice.tsx';
 /**
  * CareerForge AI - Career Command Center (Dashboard)
@@ -110,6 +111,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onNavigate }) => {
         </div>
       </div>
 
+      {user && <Practice key={[user.id,latestMatch?.id,latestReport?.id].join('-')} userId={user.id} role={user.targetRoleTitle || 'Software Engineer'} match={latestMatch} report={latestReport}/>}
       <SqlPractice />
 
       {/* Main Grid: Career Readiness Orb + High-Level Metrics */}

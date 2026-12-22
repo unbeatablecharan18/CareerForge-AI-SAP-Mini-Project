@@ -8,7 +8,8 @@ import bcrypt from 'bcryptjs';
 import crypto from 'crypto';
 import { Database, User } from './db.js';
 
-const JWT_SECRET = process.env.AUTH_SECRET || 'careerforge-production-grade-jwt-secret-key-2026';
+import { sessionSecret, disabledDemo } from './guards.ts';
+const JWT_SECRET = sessionSecret(process.env);
 const SESSION_EXPIRY_DAYS = 7;
 
 export interface AuthenticatedRequest extends Request {
@@ -62,7 +63,7 @@ export function requireAuth(req: AuthenticatedRequest, res: Response, next: Next
     const decoded = jwt.verify(token, JWT_SECRET) as { id: string };
     const user = Database.getUserById(decoded.id);
 
-    if (!user) {
+    if (!user || disabledDemo(user.id)) {
       clearAuthCookie(res);
       return res.status(401).json({ error: 'User session no longer valid.' });
     }

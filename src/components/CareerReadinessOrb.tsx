@@ -35,7 +35,7 @@ export const CareerReadinessOrb: React.FC<CareerReadinessOrbProps> = ({
 
   const innerRadius = 72;
   const innerCircumference = 2 * Math.PI * innerRadius;
-  const innerDashoffset = innerCircumference - ((compatibilityScore || 65) / 100) * innerCircumference;
+  const innerDashoffset = innerCircumference - ((compatibilityScore ?? 0) / 100) * innerCircumference;
 
   // Status tiers
   let tierLabel = 'Preparing';
@@ -174,7 +174,7 @@ export const CareerReadinessOrb: React.FC<CareerReadinessOrbProps> = ({
               <Flame className="w-3 h-3 text-indigo-400" />
               Interview Score
             </span>
-            <span className="font-semibold text-slate-200">{interviewScore || '—'}/100</span>
+            <span className="font-semibold text-slate-200">{interviewScore ?? '—'}/100</span>
           </div>
           <div className="h-1.5 w-full bg-slate-800 rounded-full overflow-hidden">
             <div

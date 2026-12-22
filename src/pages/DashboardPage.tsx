@@ -1,3 +1,4 @@
+import { SqlPractice } from '../components/SqlPractice.tsx';
 /**
  * CareerForge AI - Career Command Center (Dashboard)
  * Real data persistence: Career Readiness, Compatibility, Latest Interview, 
@@ -30,7 +31,7 @@ interface DashboardPageProps {
 export const DashboardPage: React.FC<DashboardPageProps> = ({ onNavigate }) => {
   const { user } = useAuth();
   const [loading, setLoading] = useState(true);
-  const [careerReadiness, setCareerReadiness] = useState(70);
+  const [careerReadiness, setCareerReadiness] = useState(0);
   const [latestMatch, setLatestMatch] = useState<CompatibilityMatch | null>(null);
   const [interviews, setInterviews] = useState<InterviewSession[]>([]);
   const [snapshots, setSnapshots] = useState<ProgressSnapshot[]>([]);
@@ -46,7 +47,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onNavigate }) => {
           api.getJobs(),
         ]);
 
-        setCareerReadiness(progressRes.careerReadiness || 70);
+        setCareerReadiness(progressRes.careerReadiness ?? 0);
         setSnapshots(progressRes.snapshots || []);
         setInterviews(interviewsRes.interviews || []);
 
@@ -77,8 +78,8 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onNavigate }) => {
   const latestInterview = completedInterviews[completedInterviews.length - 1];
   const latestReport = latestInterview?.report;
 
-  const topStrength = latestReport?.strongAreas?.[0] || latestMatch?.strengths?.[0] || 'Technical Accuracy & Fundamentals';
-  const topGap = latestReport?.weakAreas?.[0] || latestMatch?.weaknesses?.[0] || 'Platform Architecture & Scale';
+  const topStrength = latestReport?.strongAreas?.[0] || latestMatch?.strengths?.[0] || 'Awaiting evidence';
+  const topGap = latestReport?.weakAreas?.[0] || latestMatch?.weaknesses?.[0] || 'Awaiting analysis';
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8 animate-in fade-in duration-300">
@@ -109,18 +110,20 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onNavigate }) => {
         </div>
       </div>
 
+      <SqlPractice />
+
       {/* Main Grid: Career Readiness Orb + High-Level Metrics */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* Left Column: Signature Career Readiness Orb */}
         <div className="lg:col-span-1">
-          <CareerReadinessOrb
+          {latestMatch || latestReport ? <CareerReadinessOrb
             score={careerReadiness}
-            compatibilityScore={latestMatch?.overallScore || 78}
-            skillCoverageScore={latestMatch?.preferredSkillCoverage || 75}
-            interviewScore={latestReport?.overallScore || 83}
-            roleAlignmentScore={latestMatch?.technicalScore || 80}
+            compatibilityScore={latestMatch?.overallScore ?? 0}
+            skillCoverageScore={latestMatch?.preferredSkillCoverage ?? latestMatch?.technicalScore ?? 0}
+            interviewScore={latestReport?.overallScore ?? 0}
+            roleAlignmentScore={latestMatch?.technicalScore ?? 0}
             targetRoleTitle={user?.targetRoleTitle || 'Senior Platform Engineer'}
-          />
+          /> : <p className="rounded-xl border border-slate-700 p-6 text-slate-300">Run a résumé match or complete an interview to see your readiness score.</p>}
         </div>
 
         {/* Right 2 Columns: Command Center Telemetry */}
@@ -130,7 +133,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onNavigate }) => {
             <div className="p-4 rounded-2xl bg-slate-900/80 border border-slate-800/80 backdrop-blur-md">
               <span className="text-[11px] font-medium text-slate-400 uppercase tracking-wider block">Job Compatibility</span>
               <div className="text-2xl font-extrabold text-cyan-400 mt-1">
-                {latestMatch ? `${latestMatch.overallScore}%` : '78%'}
+                {latestMatch ? `${latestMatch.overallScore}%` : '—'}
               </div>
               <span className="text-[10px] text-slate-500 mt-0.5 block">5-Factor weighted</span>
             </div>
@@ -138,7 +141,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onNavigate }) => {
             <div className="p-4 rounded-2xl bg-slate-900/80 border border-slate-800/80 backdrop-blur-md">
               <span className="text-[11px] font-medium text-slate-400 uppercase tracking-wider block">Latest Mock Score</span>
               <div className="text-2xl font-extrabold text-indigo-400 mt-1">
-                {latestReport ? `${latestReport.overallScore}/100` : '83/100'}
+                {latestReport ? `${latestReport.overallScore}/100` : '—'}
               </div>
               <span className="text-[10px] text-slate-500 mt-0.5 block">Programmatic AI eval</span>
             </div>
@@ -146,7 +149,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onNavigate }) => {
             <div className="p-4 rounded-2xl bg-slate-900/80 border border-slate-800/80 backdrop-blur-md">
               <span className="text-[11px] font-medium text-slate-400 uppercase tracking-wider block">Completed Sessions</span>
               <div className="text-2xl font-extrabold text-emerald-400 mt-1">
-                {completedInterviews.length || 1}
+                {completedInterviews.length}
               </div>
               <span className="text-[10px] text-slate-500 mt-0.5 block">Real mock sessions</span>
             </div>
@@ -154,7 +157,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onNavigate }) => {
             <div className="p-4 rounded-2xl bg-slate-900/80 border border-slate-800/80 backdrop-blur-md">
               <span className="text-[11px] font-medium text-slate-400 uppercase tracking-wider block">Active Skill Gaps</span>
               <div className="text-2xl font-extrabold text-amber-400 mt-1">
-                {latestMatch?.skillGaps.filter(g => g.status !== 'STRONG').length || 3}
+                {latestMatch?.skillGaps.filter(g => g.status !== 'STRONG').length ?? 0}
               </div>
               <span className="text-[10px] text-slate-500 mt-0.5 block">Identified to bridge</span>
             </div>
@@ -168,7 +171,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onNavigate }) => {
               </div>
               <p className="text-sm font-semibold text-slate-200 line-clamp-1">{topStrength}</p>
               <p className="text-xs text-slate-400 mt-1">
-                Verifiable evidence corroborated by both resume extraction and mock interview performance.
+                Review your latest interview or résumé match for supporting details.
               </p>
             </div>
 
@@ -178,7 +181,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onNavigate }) => {
               </div>
               <p className="text-sm font-semibold text-slate-200 line-clamp-1">{topGap}</p>
               <p className="text-xs text-slate-400 mt-1">
-                Required for the target role but not demonstrated on the submitted resume.
+                Review the skill breakdown before choosing your next practice topic.
               </p>
             </div>
           </div>

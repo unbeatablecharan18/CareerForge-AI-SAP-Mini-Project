@@ -6,14 +6,21 @@
 import { GoogleGenAI } from '@google/genai';
 import { CandidateProfile, JobProfile, CompatibilityMatch, InterviewQuestionItem, AnswerEvaluationItem } from './db.js';
 
-const ai = new GoogleGenAI({
+import { scoreAnswer } from './guards.ts';
+
+const ai = process.env.GEMINI_API_KEY ? new GoogleGenAI({
   apiKey: process.env.GEMINI_API_KEY,
   httpOptions: {
     headers: {
       'User-Agent': 'aistudio-build',
     },
   },
-});
+}) : null;
+
+function modelClient() {
+  if (!ai) throw new Error('AI service unavailable');
+  return ai;
+}
 
 const TEXT_MODEL = 'gemini-3.8-flash';
 const TTS_MODEL = 'gemini-3.8-flash-lite-tts';
@@ -37,7 +44,7 @@ function safeJsonParse<T>(rawText: string, fallback: T): T {
 
     return JSON.parse(clean);
   } catch (err) {
-    console.error('[AI] JSON Parse Failed, raw response:', rawText.slice(0, 300));
+    console.error('[AI] Invalid JSON response');
     return fallback;
   }
 }
@@ -251,7 +258,7 @@ Return STRICT JSON matching this schema:
       });
     }
 
-    const response = await ai.models.generateContent({
+    const response = await modelClient().models.generateContent({
       model: TEXT_MODEL,
       contents,
       config: {
@@ -509,7 +516,7 @@ Return STRICT JSON matching this schema:
 }`;
 
   try {
-    const response = await ai.models.generateContent({
+    const response = await modelClient().models.generateContent({
       model: TEXT_MODEL,
       contents: prompt,
       config: {
@@ -619,7 +626,7 @@ Return STRICT JSON:
 }`;
 
   try {
-    const response = await ai.models.generateContent({
+    const response = await modelClient().models.generateContent({
       model: TEXT_MODEL,
       contents: prompt,
       config: {
@@ -729,7 +736,7 @@ Return STRICT JSON:
 }`;
 
   try {
-    const response = await ai.models.generateContent({
+    const response = await modelClient().models.generateContent({
       model: TEXT_MODEL,
       contents: prompt,
       config: {
@@ -784,7 +791,7 @@ export async function evaluateAnswerWithAI(params: {
   codeAnswer?: string;
   jobTitle: string;
   roleSeniority: string;
-}): Promise<AnswerEvaluationItem> {
+}): Promise<AnswerEvaluationItem | null> {
   const { question, answerText, codeAnswer, jobTitle, roleSeniority } = params;
 
   const prompt = `You are a Principal Engineering Interviewer evaluating a candidate's answer for a ${roleSeniority} ${jobTitle} position.
@@ -827,7 +834,7 @@ Return STRICT JSON:
 }`;
 
   try {
-    const response = await ai.models.generateContent({
+    const response = await modelClient().models.generateContent({
       model: TEXT_MODEL,
       contents: prompt,
       config: {
@@ -836,66 +843,31 @@ Return STRICT JSON:
       },
     });
 
-    const parsed = safeJsonParse(response.text || '{}', {
-      technicalAccuracy: 7,
-      completeness: 7,
-      problemSolving: 7,
-      roleRelevance: 7,
-      communication: 7,
-      strengths: ['Demonstrated basic competence'],
-      missingConcepts: ['Could expand on trade-offs'],
-      technicalCorrection: 'Valid response.',
-      improvementAdvice: 'Structure answer with metrics and production edge-cases.',
-      betterAnswerStructure: '1. Core definition -> 2. Architecture -> 3. Edge-cases.',
-      followUpQuestion: 'How would this scale under 10x traffic?',
-    });
-
-    // Programmatic deterministic score calculation
-    // Tech: 30%, Problem Solving: 25%, Completeness: 20%, Relevance: 15%, Communication: 10%
-    const weighted = Math.round(
-      (parsed.technicalAccuracy * 3.0) +
-      (parsed.problemSolving * 2.5) +
-      (parsed.completeness * 2.0) +
-      (parsed.roleRelevance * 1.5) +
-      (parsed.communication * 1.0)
-    );
+    const parsed = safeJsonParse<Partial<AnswerEvaluationItem> | null>(response.text || '', null);
+    const weightedScore = scoreAnswer(parsed);
+    if (!parsed || weightedScore === null) return null;
 
     return {
       questionId: question.id,
       answerText,
       codeAnswer,
-      technicalAccuracy: Math.min(10, Math.max(0, parsed.technicalAccuracy)),
-      completeness: Math.min(10, Math.max(0, parsed.completeness)),
-      problemSolving: Math.min(10, Math.max(0, parsed.problemSolving)),
-      roleRelevance: Math.min(10, Math.max(0, parsed.roleRelevance)),
-      communication: Math.min(10, Math.max(0, parsed.communication)),
-      weightedScore: Math.min(100, Math.max(0, weighted)),
-      strengths: parsed.strengths || [],
-      missingConcepts: parsed.missingConcepts || [],
+      technicalAccuracy: parsed.technicalAccuracy!,
+      completeness: parsed.completeness!,
+      problemSolving: parsed.problemSolving!,
+      roleRelevance: parsed.roleRelevance!,
+      communication: parsed.communication!,
+      weightedScore,
+      strengths: parsed.strengths!,
+      missingConcepts: parsed.missingConcepts!,
       technicalCorrection: parsed.technicalCorrection || '',
       improvementAdvice: parsed.improvementAdvice || '',
       betterAnswerStructure: parsed.betterAnswerStructure || '',
       followUpQuestion: parsed.followUpQuestion,
       evaluatedAt: new Date().toISOString(),
     };
-  } catch (err) {
-    console.error('[AI] Answer Evaluation Error:', err);
-    return {
-      questionId: question.id,
-      answerText,
-      technicalAccuracy: 7,
-      completeness: 7,
-      problemSolving: 7,
-      roleRelevance: 7,
-      communication: 7,
-      weightedScore: 70,
-      strengths: ['Provided practical thoughts on the topic'],
-      missingConcepts: ['Could be elaborated further'],
-      technicalCorrection: 'Answer recorded successfully.',
-      improvementAdvice: 'Deepen system trade-off considerations.',
-      betterAnswerStructure: '1. Concept -> 2. Implementation -> 3. Monitoring.',
-      evaluatedAt: new Date().toISOString(),
-    };
+  } catch {
+    console.error('[AI] Answer grading unavailable');
+    return null;
   }
 }
 
@@ -958,7 +930,7 @@ Return STRICT JSON:
 }`;
 
   try {
-    const response = await ai.models.generateContent({
+    const response = await modelClient().models.generateContent({
       model: TEXT_MODEL,
       contents: prompt,
       config: {
@@ -982,7 +954,7 @@ Return STRICT JSON:
 export async function generateSpeechAudioAI(text: string): Promise<string | null> {
   try {
     const cleanText = text.replace(/[*#`_]/g, '').slice(0, 500);
-    const response = await ai.models.generateContent({
+    const response = await modelClient().models.generateContent({
       model: TTS_MODEL,
       contents: [
         {

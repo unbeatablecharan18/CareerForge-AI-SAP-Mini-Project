@@ -1,3 +1,4 @@
+import {download,reportLines} from '../practice.ts';
 /**
  * CareerForge AI - Final Interview Report
  * Comprehensive coaching evaluation with category breakdowns, discovered gaps,
@@ -102,7 +103,7 @@ export const ReportPage: React.FC<ReportPageProps> = ({ onNavigate, interviewId 
 
   return (
     <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8 animate-in fade-in duration-300">
-      {/* Header Banner */}
+      <button className="rounded-lg bg-indigo-600 text-sm font-semibold text-white px-4 py-2" onClick={()=>download('Interview-report.txt',reportLines(report,interview))}>Download performance report</button>
       <div className="p-6 sm:p-8 rounded-3xl bg-gradient-to-r from-slate-900 via-slate-900 to-indigo-950/40 border border-slate-800/80 shadow-2xl flex flex-col md:flex-row md:items-center justify-between gap-6">
         <div>
           <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 mb-3">

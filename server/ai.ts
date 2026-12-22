@@ -23,7 +23,7 @@ function modelClient() {
   return ai;
 }
 
-const TEXT_MODEL = 'gemini-3.8-flash';
+const TEXT_MODEL = process.env.GEMINI_MODEL || 'gemini-3.8-flash';
 const TTS_MODEL = 'gemini-3.8-flash-lite-tts';
 
 // Utility to clean and parse JSON safely

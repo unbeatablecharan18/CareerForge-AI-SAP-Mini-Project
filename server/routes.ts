@@ -1,3 +1,4 @@
+import {practice} from './practice.js';
 import { disabledDemo } from './guards.ts';
 /**
  * CareerForge AI - API Route Handlers
@@ -15,6 +16,7 @@ import { requireAuth, requireAdmin, assertOwner, generateToken, setAuthCookie, c
 import { parseResumeWithAI, analyzeJobWithAI, calculateCompatibilityWithAI, generateAdaptiveQuestionAI, evaluateAnswerWithAI, generateRoadmapWithAI, generateSpeechAudioAI } from './ai.js';
 
 export const apiRouter = Router();
+apiRouter.use('/practice', practice);
 
 // Multer memory storage with 30MB file size limit and MIME validation
 const upload = multer({
@@ -592,6 +594,7 @@ apiRouter.post('/interviews', requireAuth, async (req: AuthenticatedRequest, res
     }
 
     let match = matchId ? Database.getMatchById(matchId) : undefined;
+    if (matchId && (!match || match.userId !== req.user!.id || match.resumeId !== resume.id || match.jobId !== job.id)) return res.status(404).json({error:"Match unavailable for this selection."});
     if (!match) {
       const existingMatches = Database.getMatchesByUserId(req.user!.id)
         .filter(m => m.resumeId === resume.id && m.jobId === job.id);

@@ -186,7 +186,7 @@ export const AuthModal: React.FC = () => {
           </button>
         </form>
 
-        {/* Quick Demo Credentials for Instant Seamless Testing */}
+        {import.meta.env.DEV && (
         <div className="mt-6 pt-5 border-t border-slate-800/80 text-center">
           <p className="text-[11px] font-medium text-slate-400 mb-2.5">
             Quick-Test with Pre-Populated Accounts:
@@ -217,6 +217,7 @@ export const AuthModal: React.FC = () => {
             </button>
           </div>
         </div>
+        )}
       </div>
     </div>
   );

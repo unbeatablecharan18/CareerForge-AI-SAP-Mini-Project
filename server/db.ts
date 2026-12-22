@@ -3,6 +3,7 @@
  * Persistent file-backed relational store with strict schemas, foreign keys, 
  * index indexing, and atomic write transactions.
  */
+import { readStore } from './guards.ts';
 import fs from 'fs';
 import path from 'path';
 import crypto from 'crypto';
@@ -328,6 +329,7 @@ function saveToDisk() {
     if (fs.existsSync(tempFile)) {
       try { fs.unlinkSync(tempFile); } catch (_) {}
     }
+    throw err;
   }
 }
 
@@ -336,26 +338,15 @@ export function initDatabase() {
   if (fs.existsSync(DB_FILE)) {
     try {
       const data = fs.readFileSync(DB_FILE, 'utf-8');
-      db = JSON.parse(data);
+      db = readStore(data, db);
       console.log(`[Database] Loaded CareerForge store from disk (${db.users.length} users)`);
     } catch (err) {
-      console.error('[Database] Failed to read database file, initializing defaults:', err);
+      throw new Error('Cannot load CareerForge database. Restore a verified backup before restarting.', { cause: err });
     }
   }
 
-  // Ensure arrays exist
-  db.users = db.users || [];
-  db.sessions = db.sessions || [];
-  db.resumes = db.resumes || [];
-  db.candidateProfiles = db.candidateProfiles || [];
-  db.jobs = db.jobs || [];
-  db.jobProfiles = db.jobProfiles || [];
-  db.matches = db.matches || [];
-  db.interviews = db.interviews || [];
-  db.reports = db.reports || [];
-  db.roadmaps = db.roadmaps || [];
-  db.progressSnapshots = db.progressSnapshots || [];
-  db.adminLogs = db.adminLogs || [];
+  // Never create shared accounts or rewrite the store on production startup.
+  if (process.env.NODE_ENV === 'production') return;
 
   // Seed default admin account if not present
   const adminExists = db.users.some(u => u.email === 'admin@careerforge.ai');
@@ -373,7 +364,6 @@ export function initDatabase() {
       updatedAt: new Date().toISOString(),
     };
     db.users.push(adminUser);
-    console.log('[Database] Seeded Admin account: admin@careerforge.ai / Admin@Forge2026!');
   }
 
   // Seed standard candidate user for instant seamless evaluation

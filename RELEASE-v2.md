@@ -33,3 +33,17 @@ Removing the environment flag when the SQLite file exists stops startup to preve
 New match scores cover extracted skills confirmed in the posting. A short résumé line with an action verb earns one point, a mention earns half and missing evidence earns zero. Required skills weigh twice as much as preferred ones. These heuristics can miss synonyms or take unrelated actions as evidence. Review the excerpts. Earlier matches retain their previous score breakdown and ATS estimates. Recalculate to use the new method. Gemini can suggest exercises and questions. It cannot set the evidence score.
 
 SQL practice runs one SELECT at a time against three local fixtures, with a six-second worker timeout. It is ungraded practice, separate from the interview. Test correct and incorrect queries, disallowed statements and retry on a mobile viewport.
+
+## Practice studio
+
+Open Dashboard → Practice studio. Technical, HR and managerial rounds are ungraded rehearsals. Answers stay in memory until you leave the panel. Download notes first. Camera preview uses a local video stream without recording. Microphone recognition depends on browser support and may use the browser vendor's speech service. Use HTTPS or localhost for device permissions.
+
+The 30-day checklist uses the latest reported weaknesses and résumé gaps. Completion is stored by user and assessment in this browser. Download the checklist before changing devices. The completed interview report page exports a text file with answers and coaching. Keep these files private.
+
+Set GEMINI_API_KEY on the server to enable model follow-ups and optionally set GEMINI_MODEL to a compatible model available to the account. If generation fails, practice uses a labeled local prompt. Graded interviews still require working model access.
+
+### Optional code execution
+
+Use a separate, isolated Judge0 deployment with synchronous submissions enabled. Configure JUDGE0_URL as the base HTTPS endpoint and JUDGE0_TOKEN for X-Auth-Token if required. HTTP is accepted only for a loopback proxy. Verify network isolation, resource caps, language IDs (Python 71, Java 62, C 50, C++ 54) and data retention on that service before enabling it. The service receives source and test inputs. Do not submit secrets. The API requests no network, two CPU seconds and five wall seconds per case. Runner availability is determined at submission. No runner is provisioned by this branch.
+
+With no endpoint the editor supports drafting and downloading only. SQL practice still runs in the browser. Run npm test for simulated judge checks. In staging, verify accepted, incorrect, compilation error and timeout outcomes with the actual runner before enabling submissions for users.

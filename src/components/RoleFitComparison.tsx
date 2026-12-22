@@ -95,7 +95,7 @@ export const RoleFitComparison: React.FC<RoleFitComparisonProps> = ({
               <div className="h-2 w-full bg-slate-900 rounded-full overflow-hidden">
                 <div
                   className={`h-full rounded-full transition-all duration-700 ${dim.color.split(' ')[1]}`}
-                  style={{ width: `${Math.min(100, Math.max(0, dim.score))}%` }}
+                  style={{ width: `${Math.min(100, Math.max(0, dim.score ?? 0))}%` }}
                 />
               </div>
             </div>

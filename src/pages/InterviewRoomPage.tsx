@@ -108,8 +108,8 @@ export const InterviewRoomPage: React.FC<InterviewRoomPageProps> = ({
     if (SpeechRecognition) {
       const recognition = new SpeechRecognition();
       recognition.continuous = true;
-      recognition.interimResults = true;
-      recognition.lang = 'en-US';
+      recognition.interimResults = false;
+      recognition.lang = navigator.language || 'en-IN';
 
       recognition.onresult = (event: any) => {
         let transcript = '';
@@ -128,6 +128,12 @@ export const InterviewRoomPage: React.FC<InterviewRoomPageProps> = ({
       };
 
       recognitionRef.current = recognition;
+      return () => {
+        recognition.onresult = null;
+        recognition.onend = null;
+        recognition.abort();
+        window.speechSynthesis?.cancel();
+      };
     }
   }, []);
 
@@ -155,7 +161,10 @@ export const InterviewRoomPage: React.FC<InterviewRoomPageProps> = ({
         }
       }
     } catch (err) {
-      console.warn('TTS playback issue:', err);
+      if (window.speechSynthesis) {
+        window.speechSynthesis.cancel();
+        window.speechSynthesis.speak(new SpeechSynthesisUtterance(text));
+      }
     } finally {
       setAudioPlaying(false);
     }

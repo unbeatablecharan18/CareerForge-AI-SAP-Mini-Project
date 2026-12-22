@@ -115,17 +115,18 @@ export interface SkillGapItem {
 }
 
 export interface CompatibilityMatch {
+  evidenceSummary?: { required:number; preferred:number; earned:number; optional:number; coaching:'local'|'Gemini' };
   id: string;
   userId: string;
   resumeId: string;
   jobId: string;
   overallScore: number;
   technicalScore: number;
-  projectScore: number;
-  experienceScore: number;
-  educationScore: number;
-  semanticScore: number;
-  preferredSkillCoverage: number;
+  projectScore?: number;
+  experienceScore?: number;
+  educationScore?: number;
+  semanticScore?: number;
+  preferredSkillCoverage?: number;
   skillGaps: SkillGapItem[];
   strengths: string[];
   weaknesses: string[];

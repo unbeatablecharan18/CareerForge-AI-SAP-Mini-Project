@@ -518,7 +518,8 @@ apiRouter.post('/analysis/match', requireAuth, async (req: AuthenticatedRequest,
     }
 
     // Call Real Gemini Compatibility Engine
-    const matchAnalysis = await calculateCompatibilityWithAI(candidateProfile, jobProfile);
+    const matchAnalysis = await calculateCompatibilityWithAI(jobProfile, resume.rawText, job.rawText);
+    if (!matchAnalysis) return res.status(422).json({error:'No skills could be confirmed in this job description. Add specific technical requirements and try again.'});
 
     const matchId = `match_${Date.now()}_${crypto.randomBytes(4).toString('hex')}`;
     const match: CompatibilityMatch = {
@@ -1100,7 +1101,8 @@ apiRouter.post('/roadmaps/generate', requireAuth, async (req: AuthenticatedReque
           });
           Database.updateResume(targetResume.id, { profileId: candidateProfile.id });
         }
-        const matchAnalysis = await calculateCompatibilityWithAI(candidateProfile, jobProfile);
+        const matchAnalysis = await calculateCompatibilityWithAI(jobProfile, targetResume.rawText, job.rawText);
+        if (!matchAnalysis) return res.status(422).json({error:'Add specific technical requirements to the job description first.'});
         match = Database.createMatch({
           id: `match_${Date.now()}_${crypto.randomBytes(4).toString('hex')}`,
           userId: req.user!.id,
@@ -1178,9 +1180,9 @@ apiRouter.get('/progress', requireAuth, (req: AuthenticatedRequest, res: Respons
   const latestInterview = completedInterviews[completedInterviews.length - 1];
   const latestReport = latestInterview ? Database.getReportByInterviewId(latestInterview.id) : undefined;
 
-  let careerReadiness = 65; // baseline
+  let careerReadiness = latestReport?.overallScore ?? 0;
   if (latestMatch) {
-    careerReadiness = Math.round((latestMatch.overallScore * 0.5) + ((latestReport?.overallScore || 70) * 0.5));
+    careerReadiness = Math.round((latestMatch.overallScore * 0.5) + ((latestReport?.overallScore ?? latestMatch.overallScore) * 0.5));
   }
 
   return res.json({
@@ -1188,8 +1190,8 @@ apiRouter.get('/progress', requireAuth, (req: AuthenticatedRequest, res: Respons
     careerReadiness,
     totalInterviews: interviews.length,
     completedInterviewsCount: completedInterviews.length,
-    latestScore: latestReport?.overallScore || null,
-    latestCompatibility: latestMatch?.overallScore || null,
+    latestScore: latestReport?.overallScore ?? null,
+    latestCompatibility: latestMatch?.overallScore ?? null,
     latestMatch,
   });
 });

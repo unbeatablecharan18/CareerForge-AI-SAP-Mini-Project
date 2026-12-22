@@ -1,0 +1,31 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {mkdtempSync, rmSync, mkdirSync, writeFileSync, readFileSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {register} from 'tsx/esm/api';
+import {SnapshotStore} from '../server/snapshot.ts';
+
+test('SQLite migration preserves JSON, persists updates and rejects stale writes',async t=>{
+  const cwd=process.cwd(), dir=mkdtempSync(join(tmpdir(),'cf-sqlite-'));
+  process.chdir(dir);
+  mkdirSync('data');
+  const source='{"users":[{"id":"existing","email":"example@example.org"}]}';
+  writeFileSync('data/careerforge.db.json',source);
+  process.env.NODE_ENV='production';
+  process.env.CAREERFORGE_STORE='sqlite';
+  register();
+  const {Database,initDatabase}=await import('../server/db.ts');
+  initDatabase();
+  const other=new SnapshotStore('data/careerforge.sqlite');
+  t.after(()=>{other.close();process.chdir(cwd);rmSync(dir,{recursive:true,force:true})});
+  assert.equal(JSON.parse(other.load()).users[0].id,'existing');
+  Database.updateUser('existing',{name:'Saved'});
+  assert.throws(()=>other.save(source),/Stale/);
+  initDatabase();
+  assert.equal(Database.getUserById('existing').name,'Saved');
+  const latest=other.load();
+  assert.throws(()=>other.save('broken'));
+  assert.equal(other.load(),latest);
+  assert.equal(readFileSync('data/careerforge.db.json','utf8'),source);
+});

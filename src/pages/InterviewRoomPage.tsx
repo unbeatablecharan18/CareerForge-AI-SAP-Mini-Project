@@ -396,7 +396,7 @@ export const InterviewRoomPage: React.FC<InterviewRoomPageProps> = ({
               }`}
             >
               <Code className="w-3.5 h-3.5" />
-              <span>{showCodeEditor ? 'Hide Code' : 'Attach Code / Sandbox'}</span>
+              <span>{showCodeEditor ? 'Hide Code' : 'Attach code'}</span>
             </button>
 
             {/* Speech to text microphone button */}
@@ -428,6 +428,8 @@ export const InterviewRoomPage: React.FC<InterviewRoomPageProps> = ({
         {showCodeEditor && (
           <div className="animate-in fade-in slide-in-from-top-2 duration-200">
             <SandboxCodeEditor
+              key={currentQuestion.id}
+              draft={codeAnswer}
               initialCode={currentQuestion.starterCode || '// Write algorithm or technical implementation here\n'}
               onCodeChange={setCodeAnswer}
             />

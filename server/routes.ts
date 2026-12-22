@@ -1195,54 +1195,11 @@ apiRouter.get('/progress', requireAuth, (req: AuthenticatedRequest, res: Respons
 });
 
 // ----------------------------------------------------
-// 7. SANDBOXED CODE RUNNER (Safe execution)
-// ----------------------------------------------------
-
-apiRouter.post('/code/run', requireAuth, async (req: AuthenticatedRequest, res: Response) => {
-  const { code, language } = req.body;
-
-  if (!code || typeof code !== 'string') {
-    return res.status(400).json({ error: 'Code string is required.' });
-  }
-
-  // Security AST guard: strictly prohibit harmful calls
-  const forbiddenPatterns = [
-    'child_process', 'exec', 'spawn', 'process.env', 'fs.', 'fs/promises',
-    'require(', 'import(', 'global.', 'eval(', 'Function(', '__proto__',
-  ];
-
-  for (const pattern of forbiddenPatterns) {
-    if (code.includes(pattern)) {
-      return res.status(403).json({
-        success: false,
-        error: `Security Violation: Sandbox prohibited pattern detected: "${pattern}".`,
-      });
-    }
-  }
-
-  // Safe client-evaluable JS / Python runner simulator
-  try {
-    let output = '';
-    const logs: string[] = [];
-
-    // Capture console.log in an isolated function wrapper
-    const sandboxConsole = {
-      log: (...args: any[]) => logs.push(args.map(a => typeof a === 'object' ? JSON.stringify(a) : String(a)).join(' ')),
-      error: (...args: any[]) => logs.push('[ERROR] ' + args.join(' ')),
-      warn: (...args: any[]) => logs.push('[WARN] ' + args.join(' ')),
-    };
-
-    const runner = new Function('console', `"use strict";\n${code}`);
-    runner(sandboxConsole);
-
-    output = logs.join('\n') || 'Code executed with return code 0 (no standard output).';
-    return res.json({ success: true, output });
-  } catch (runErr) {
-    return res.json({ success: false, output: `Runtime Error: ${(runErr as Error).message}` });
-  }
+// 7. Never evaluate submitted programs in the API process.
+apiRouter.post('/code/run', requireAuth, (_req, res) => {
+  res.status(503).json({ error: 'Code execution is unavailable. You can still submit your solution for feedback.' });
 });
 
-// ----------------------------------------------------
 // 8. ADMIN DASHBOARD & AUDIT LOGS
 // ----------------------------------------------------
 

@@ -7,6 +7,7 @@ import { RotateCcw, Terminal } from 'lucide-react';
 
 
 interface SandboxCodeEditorProps {
+  draft?: string;
   initialCode?: string;
   language?: string;
   onCodeChange?: (code: string) => void;
@@ -14,12 +15,13 @@ interface SandboxCodeEditorProps {
 }
 
 export const SandboxCodeEditor: React.FC<SandboxCodeEditorProps> = ({
+  draft,
   initialCode = '// Write your code solution here\nfunction solution() {\n  return true;\n}\n\nconsole.log("Result:", solution());',
   language = 'javascript',
   onCodeChange,
   className = '',
 }) => {
-  const [code, setCode] = useState(initialCode);
+  const [code, setCode] = useState(draft || initialCode);
   const handleCodeChange = (newCode: string) => {
     setCode(newCode);
     if (onCodeChange) onCodeChange(newCode);

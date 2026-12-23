@@ -80,10 +80,10 @@ async function setupFrontend() {
 }
 
 setupFrontend().then(() => {
-  app.listen(PORT, '0.0.0.0', () => {
+  app.listen(PORT, process.env.CAREERFORGE_HOST || '0.0.0.0', () => {
     console.log(`\n======================================================`);
     console.log(`  CAREERFORGE AI - Production Engine Active`);
-    console.log(`  URL: http://0.0.0.0:${PORT}`);
+    console.log(`  URL: http://${process.env.CAREERFORGE_HOST || '0.0.0.0'}:${PORT}`);
     console.log(`  Environment: ${isProduction ? 'Production' : 'Development'}`);
     console.log(`======================================================\n`);
   });

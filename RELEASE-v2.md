@@ -1,4 +1,5 @@
 # CareerForge v2 staging checklist
+For PostgreSQL and free hosting, see [Phase 1 staging](PHASE1.md). The local file storage instructions below apply only to JSON and SQLite.
 
 This branch changes production login and scoring behaviour. Keep the current deployment separate until staging passes.
 

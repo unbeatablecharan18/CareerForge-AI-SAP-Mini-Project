@@ -14,6 +14,7 @@
 !tests/**
 !scripts/
 !scripts/verify-release.mjs
+!scripts/migrate-postgres.ts
 **/.env*
 **/*.sqlite*
 **/*.db.json

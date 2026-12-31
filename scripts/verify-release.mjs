@@ -21,6 +21,8 @@ await once(probe,'close');
 const url='http://127.0.0.1:'+port;
 const env={...process.env,NODE_ENV:'production',CAREERFORGE_HOST:'127.0.0.1',PORT:String(port),
   AUTH_SECRET:randomBytes(32).toString('hex'),CAREERFORGE_STORE:'sqlite'};
+delete env.RENDER;
+delete env.DATABASE_URL;
 if(!live) for(const k of ['GEMINI_API_KEY','JUDGE0_URL','JUDGE0_TOKEN']) delete env[k];
 let child;
 async function start(){

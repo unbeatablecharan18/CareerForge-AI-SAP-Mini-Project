@@ -3,6 +3,7 @@
  * Express application mounting Vite middlewares in development and serving static dist in production.
  */
 import 'dotenv/config';
+import {connectStore,postgresRequests} from './server/postgres.ts';
 import express from 'express';
 import path from 'path';
 import { fileURLToPath } from 'url';
@@ -19,7 +20,23 @@ const PORT = parseInt(process.env.PORT || '3000', 10);
 const isProduction = process.env.NODE_ENV === 'production';
 
 // Initialize persistent database
-initDatabase();
+const store=process.env.CAREERFORGE_STORE || 'json';
+if(!['postgres','sqlite','json'].includes(store)) throw Error('Unknown database mode');
+if(process.env.RENDER && isProduction && store!=='postgres') throw Error('Render requires PostgreSQL');
+const postgres=store==='postgres'?await connectStore():undefined;
+if(!postgres) initDatabase();
+
+const origin=process.env.FRONTEND_ORIGIN;
+if(origin) app.use('/api',(req,res,next)=>{
+  res.vary('Origin');
+  if(req.get('Origin')===origin){
+    res.setHeader('Access-Control-Allow-Origin',origin);
+    res.setHeader('Access-Control-Allow-Headers','Content-Type, Authorization');
+    res.setHeader('Access-Control-Allow-Methods','GET, POST, PATCH, PUT, DELETE, OPTIONS');
+    if(req.method==='OPTIONS')return res.sendStatus(204);
+  }else if(req.method==='OPTIONS')return res.sendStatus(403);
+  next();
+});
 
 // Middleware
 app.use(express.json({ limit: '50mb' }));
@@ -44,6 +61,7 @@ app.get('/api/health', (_req, res) => {
 });
 
 // Mount API routes
+if(postgres) app.use('/api',postgresRequests(postgres));
 app.use('/api', apiRouter);
 
 // Centralized error handling middleware

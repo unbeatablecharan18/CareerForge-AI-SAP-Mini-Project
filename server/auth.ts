@@ -47,6 +47,15 @@ export function clearAuthCookie(res: Response) {
   });
 }
 
+export function verifiedUserId(req: Request) {
+  const token = req.cookies?.token || req.headers.authorization?.match(/^Bearer (.+)$/)?.[1];
+  if (!token) return;
+  try {
+    const payload = jwt.verify(token,JWT_SECRET);
+    if (typeof payload !== 'string' && typeof payload.id === 'string' && !disabledDemo(payload.id)) return payload.id;
+  } catch { return; }
+}
+
 // Middleware: Require Authenticated User
 export function requireAuth(req: AuthenticatedRequest, res: Response, next: NextFunction) {
   // Check cookie or Authorization header

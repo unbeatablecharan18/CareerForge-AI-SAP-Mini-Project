@@ -1,3 +1,4 @@
+import {AsyncLocalStorage} from 'node:async_hooks';
 import { SnapshotStore } from './snapshot.ts';
 /**
  * CareerForge AI - Relational Database Engine
@@ -300,7 +301,7 @@ const DATA_DIR = path.resolve(process.cwd(), 'data');
 const DB_FILE = path.join(DATA_DIR, 'careerforge.db.json');
 
 // Initial in-memory state
-const emptyStore: DatabaseSchema = {
+export const emptyStore: DatabaseSchema = {
   users: [],
   sessions: [],
   resumes: [],
@@ -315,6 +316,13 @@ const emptyStore: DatabaseSchema = {
   adminLogs: [],
 };
 
+export const requestStore = new AsyncLocalStorage<{data: DatabaseSchema, dirty:boolean}>();
+function currentStore(){
+  const state = requestStore.getStore();
+  if (state) return state.data;
+  if (process.env.CAREERFORGE_STORE === 'postgres') throw new Error('Missing request database context');
+  return db;
+}
 let committed = JSON.stringify(emptyStore);
 let db: DatabaseSchema = JSON.parse(committed);
 let sqlite: SnapshotStore | undefined;
@@ -326,6 +334,9 @@ if (!fs.existsSync(DATA_DIR)) {
 
 // Atomic file persistence
 function saveToDisk() {
+  const state = requestStore.getStore();
+  if (state) { state.dirty = true; return; }
+  if (process.env.CAREERFORGE_STORE === 'postgres') throw new Error('Missing request database context');
   const tempFile = `${DB_FILE}.tmp.${Date.now()}`;
   try {
     const body = JSON.stringify(db);
@@ -1001,212 +1012,212 @@ export function initDatabase() {
 export const Database = {
   // Users
   getUserByEmail(email: string): User | undefined {
-    return db.users.find(u => u.email.toLowerCase() === email.toLowerCase());
+    return currentStore().users.find(u => u.email.toLowerCase() === email.toLowerCase());
   },
   getUserById(id: string): User | undefined {
-    return db.users.find(u => u.id === id);
+    return currentStore().users.find(u => u.id === id);
   },
   createUser(user: User): User {
-    db.users.push(user);
+    currentStore().users.push(user);
     saveToDisk();
     return user;
   },
   updateUser(id: string, updates: Partial<User>): User | undefined {
-    const idx = db.users.findIndex(u => u.id === id);
+    const idx = currentStore().users.findIndex(u => u.id === id);
     if (idx === -1) return undefined;
-    db.users[idx] = { ...db.users[idx], ...updates, updatedAt: new Date().toISOString() };
+    currentStore().users[idx] = { ...currentStore().users[idx], ...updates, updatedAt: new Date().toISOString() };
     saveToDisk();
-    return db.users[idx];
+    return currentStore().users[idx];
   },
   getAllUsers(): User[] {
-    return db.users;
+    return currentStore().users;
   },
 
   // Sessions
   createSession(session: Session): Session {
-    db.sessions.push(session);
+    currentStore().sessions.push(session);
     saveToDisk();
     return session;
   },
   getSession(token: string): Session | undefined {
-    return db.sessions.find(s => s.token === token && new Date(s.expiresAt) > new Date());
+    return currentStore().sessions.find(s => s.token === token && new Date(s.expiresAt) > new Date());
   },
   deleteSession(token: string) {
-    db.sessions = db.sessions.filter(s => s.token !== token);
+    currentStore().sessions = currentStore().sessions.filter(s => s.token !== token);
     saveToDisk();
   },
 
   // Resumes
   getResumesByUserId(userId: string): Resume[] {
-    return db.resumes.filter(r => r.userId === userId);
+    return currentStore().resumes.filter(r => r.userId === userId);
   },
   getResumeById(id: string): Resume | undefined {
-    return db.resumes.find(r => r.id === id);
+    return currentStore().resumes.find(r => r.id === id);
   },
   createResume(resume: Resume): Resume {
-    db.resumes.push(resume);
+    currentStore().resumes.push(resume);
     saveToDisk();
     return resume;
   },
   updateResume(id: string, updates: Partial<Resume>): Resume | undefined {
-    const idx = db.resumes.findIndex(r => r.id === id);
+    const idx = currentStore().resumes.findIndex(r => r.id === id);
     if (idx === -1) return undefined;
-    db.resumes[idx] = { ...db.resumes[idx], ...updates, updatedAt: new Date().toISOString() };
+    currentStore().resumes[idx] = { ...currentStore().resumes[idx], ...updates, updatedAt: new Date().toISOString() };
     saveToDisk();
-    return db.resumes[idx];
+    return currentStore().resumes[idx];
   },
   deleteResume(id: string, userId: string): boolean {
-    const initialLen = db.resumes.length;
-    db.resumes = db.resumes.filter(r => !(r.id === id && r.userId === userId));
-    db.candidateProfiles = db.candidateProfiles.filter(p => !(p.resumeId === id && p.userId === userId));
+    const initialLen = currentStore().resumes.length;
+    currentStore().resumes = currentStore().resumes.filter(r => !(r.id === id && r.userId === userId));
+    currentStore().candidateProfiles = currentStore().candidateProfiles.filter(p => !(p.resumeId === id && p.userId === userId));
     saveToDisk();
-    return db.resumes.length < initialLen;
+    return currentStore().resumes.length < initialLen;
   },
 
   // Candidate Profiles
   getCandidateProfileByResumeId(resumeId: string): CandidateProfile | undefined {
-    return db.candidateProfiles.find(p => p.resumeId === resumeId);
+    return currentStore().candidateProfiles.find(p => p.resumeId === resumeId);
   },
   getCandidateProfileById(id: string): CandidateProfile | undefined {
-    return db.candidateProfiles.find(p => p.id === id);
+    return currentStore().candidateProfiles.find(p => p.id === id);
   },
   createCandidateProfile(profile: CandidateProfile): CandidateProfile {
-    db.candidateProfiles.push(profile);
+    currentStore().candidateProfiles.push(profile);
     saveToDisk();
     return profile;
   },
   updateCandidateProfile(id: string, updates: Partial<CandidateProfile>): CandidateProfile | undefined {
-    const idx = db.candidateProfiles.findIndex(p => p.id === id);
+    const idx = currentStore().candidateProfiles.findIndex(p => p.id === id);
     if (idx === -1) return undefined;
-    db.candidateProfiles[idx] = { ...db.candidateProfiles[idx], ...updates, updatedAt: new Date().toISOString() };
+    currentStore().candidateProfiles[idx] = { ...currentStore().candidateProfiles[idx], ...updates, updatedAt: new Date().toISOString() };
     saveToDisk();
-    return db.candidateProfiles[idx];
+    return currentStore().candidateProfiles[idx];
   },
 
   // Jobs
   getJobsByUserId(userId: string): JobDescription[] {
-    return db.jobs.filter(j => j.userId === userId);
+    return currentStore().jobs.filter(j => j.userId === userId);
   },
   getJobById(id: string): JobDescription | undefined {
-    return db.jobs.find(j => j.id === id);
+    return currentStore().jobs.find(j => j.id === id);
   },
   createJob(job: JobDescription): JobDescription {
-    db.jobs.push(job);
+    currentStore().jobs.push(job);
     saveToDisk();
     return job;
   },
   updateJob(id: string, updates: Partial<JobDescription>): JobDescription | undefined {
-    const idx = db.jobs.findIndex(j => j.id === id);
+    const idx = currentStore().jobs.findIndex(j => j.id === id);
     if (idx === -1) return undefined;
-    db.jobs[idx] = { ...db.jobs[idx], ...updates, updatedAt: new Date().toISOString() };
+    currentStore().jobs[idx] = { ...currentStore().jobs[idx], ...updates, updatedAt: new Date().toISOString() };
     saveToDisk();
-    return db.jobs[idx];
+    return currentStore().jobs[idx];
   },
   deleteJob(id: string, userId: string): boolean {
-    const initialLen = db.jobs.length;
-    db.jobs = db.jobs.filter(j => !(j.id === id && j.userId === userId));
-    db.jobProfiles = db.jobProfiles.filter(jp => !(jp.jobId === id && jp.userId === userId));
+    const initialLen = currentStore().jobs.length;
+    currentStore().jobs = currentStore().jobs.filter(j => !(j.id === id && j.userId === userId));
+    currentStore().jobProfiles = currentStore().jobProfiles.filter(jp => !(jp.jobId === id && jp.userId === userId));
     saveToDisk();
-    return db.jobs.length < initialLen;
+    return currentStore().jobs.length < initialLen;
   },
 
   // Job Profiles
   getJobProfileByJobId(jobId: string): JobProfile | undefined {
-    return db.jobProfiles.find(jp => jp.jobId === jobId);
+    return currentStore().jobProfiles.find(jp => jp.jobId === jobId);
   },
   createJobProfile(jobProfile: JobProfile): JobProfile {
-    db.jobProfiles.push(jobProfile);
+    currentStore().jobProfiles.push(jobProfile);
     saveToDisk();
     return jobProfile;
   },
 
   // Compatibility Matches
   getMatchesByUserId(userId: string): CompatibilityMatch[] {
-    return db.matches.filter(m => m.userId === userId);
+    return currentStore().matches.filter(m => m.userId === userId);
   },
   getMatchById(id: string): CompatibilityMatch | undefined {
-    return db.matches.find(m => m.id === id);
+    return currentStore().matches.find(m => m.id === id);
   },
   createMatch(match: CompatibilityMatch): CompatibilityMatch {
-    db.matches.push(match);
+    currentStore().matches.push(match);
     saveToDisk();
     return match;
   },
 
   // Interviews
   getInterviewsByUserId(userId: string): InterviewSession[] {
-    return db.interviews.filter(i => i.userId === userId);
+    return currentStore().interviews.filter(i => i.userId === userId);
   },
   getInterviewById(id: string): InterviewSession | undefined {
-    return db.interviews.find(i => i.id === id);
+    return currentStore().interviews.find(i => i.id === id);
   },
   createInterview(interview: InterviewSession): InterviewSession {
-    db.interviews.push(interview);
+    currentStore().interviews.push(interview);
     saveToDisk();
     return interview;
   },
   updateInterview(id: string, updates: Partial<InterviewSession>): InterviewSession | undefined {
-    const idx = db.interviews.findIndex(i => i.id === id);
+    const idx = currentStore().interviews.findIndex(i => i.id === id);
     if (idx === -1) return undefined;
-    db.interviews[idx] = { ...db.interviews[idx], ...updates };
+    currentStore().interviews[idx] = { ...currentStore().interviews[idx], ...updates };
     saveToDisk();
-    return db.interviews[idx];
+    return currentStore().interviews[idx];
   },
 
   // Reports
   getReportByInterviewId(interviewId: string): InterviewReport | undefined {
-    return db.reports.find(r => r.interviewId === interviewId);
+    return currentStore().reports.find(r => r.interviewId === interviewId);
   },
   createReport(report: InterviewReport): InterviewReport {
-    db.reports.push(report);
+    currentStore().reports.push(report);
     saveToDisk();
     return report;
   },
 
   // Roadmaps
   getRoadmapsByUserId(userId: string): LearningRoadmap[] {
-    return db.roadmaps.filter(r => r.userId === userId);
+    return currentStore().roadmaps.filter(r => r.userId === userId);
   },
   getRoadmapById(id: string): LearningRoadmap | undefined {
-    return db.roadmaps.find(r => r.id === id);
+    return currentStore().roadmaps.find(r => r.id === id);
   },
   createRoadmap(roadmap: LearningRoadmap): LearningRoadmap {
-    db.roadmaps.push(roadmap);
+    currentStore().roadmaps.push(roadmap);
     saveToDisk();
     return roadmap;
   },
 
   // Progress Snapshots
   getProgressByUserId(userId: string): ProgressSnapshot[] {
-    return db.progressSnapshots.filter(p => p.userId === userId);
+    return currentStore().progressSnapshots.filter(p => p.userId === userId);
   },
   createProgressSnapshot(snapshot: ProgressSnapshot): ProgressSnapshot {
-    db.progressSnapshots.push(snapshot);
+    currentStore().progressSnapshots.push(snapshot);
     saveToDisk();
     return snapshot;
   },
 
   // Admin Logs
   createAdminLog(log: AdminActionLog): AdminActionLog {
-    db.adminLogs.push(log);
+    currentStore().adminLogs.push(log);
     saveToDisk();
     return log;
   },
   getAdminLogs(): AdminActionLog[] {
-    return db.adminLogs.slice(-100).reverse();
+    return currentStore().adminLogs.slice(-100).reverse();
   },
 
   // System Stats for Admin
   getSystemStats() {
     return {
-      totalUsers: db.users.length,
-      activeUsers: db.sessions.length,
-      resumesProcessed: db.resumes.length,
-      jobsAnalyzed: db.jobs.length,
-      interviewsCompleted: db.interviews.filter(i => i.status === 'completed').length,
-      totalInterviews: db.interviews.length,
-      averageScore: db.reports.length
-        ? Math.round(db.reports.reduce((acc, r) => acc + r.overallScore, 0) / db.reports.length)
+      totalUsers: currentStore().users.length,
+      activeUsers: currentStore().sessions.length,
+      resumesProcessed: currentStore().resumes.length,
+      jobsAnalyzed: currentStore().jobs.length,
+      interviewsCompleted: currentStore().interviews.filter(i => i.status === 'completed').length,
+      totalInterviews: currentStore().interviews.length,
+      averageScore: currentStore().reports.length
+        ? Math.round(currentStore().reports.reduce((acc, r) => acc + r.overallScore, 0) / currentStore().reports.length)
         : 0,
       systemHealth: 'Healthy (Operational)',
       lastRestart: new Date().toISOString(),

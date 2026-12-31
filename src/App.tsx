@@ -20,7 +20,7 @@ import { AuthModal } from './pages/AuthModal.tsx';
 import { Sparkles, Shield, Github, Heart } from 'lucide-react';
 
 function AppContent() {
-  const { user, login, openAuthModal } = useAuth();
+  const { user, loading, login, openAuthModal } = useAuth();
   const [currentTab, setCurrentTab] = useState<string>('dashboard');
   const [navigationParams, setNavigationParams] = useState<any>({});
 
@@ -121,6 +121,7 @@ function AppContent() {
   return (
     <div className="min-h-screen flex flex-col bg-[#050811] text-slate-100 selection:bg-indigo-500 selection:text-white">
       {/* Primary Navigation */}
+      {loading && <div role="status" className="bg-indigo-950 px-4 py-2 text-center text-sm text-indigo-100">Connecting to CareerForge. You can explore this page while sign-in starts.</div>}
       <Navbar currentTab={currentTab} onSelectTab={tab => handleNavigate(tab)} />
 
       {/* Main Content Area */}

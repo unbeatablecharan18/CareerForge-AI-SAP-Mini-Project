@@ -1,0 +1,29 @@
+services:
+  - type: web
+    name: careerforge-staging
+    runtime: docker
+    plan: free
+    branch: careerforge-phase1-postgres
+    autoDeployTrigger: "off"
+    healthCheckPath: /api/health
+    envVars:
+      - key: AUTH_SECRET
+        generateValue: true
+      - key: CAREERFORGE_STORE
+        value: postgres
+      - key: DATABASE_URL
+        sync: false
+      - key: FRONTEND_ORIGIN
+        sync: false
+  - type: web
+    runtime: static
+    name: careerforge-site
+    branch: careerforge-phase1-postgres
+    autoDeployTrigger: "off"
+    buildCommand: npm ci --no-audit --no-fund && npm run build
+    staticPublishPath: ./dist
+    envVars:
+      - key: NODE_VERSION
+        value: "24.24.0"
+      - key: VITE_API_ORIGIN
+        sync: false

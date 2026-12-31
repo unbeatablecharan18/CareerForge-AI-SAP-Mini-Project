@@ -16,7 +16,8 @@ import {
   InterviewQuestionItem,
 } from './types.ts';
 
-const API_BASE = '/api';
+const remote = import.meta.env.VITE_API_ORIGIN;
+const API_BASE = (remote ? new URL(remote).origin : '') + '/api';
 
 export async function request<T>(endpoint: string, options: RequestInit = {}): Promise<T> {
   const headers = new Headers(options.headers || {});
@@ -32,7 +33,7 @@ export async function request<T>(endpoint: string, options: RequestInit = {}): P
   const res = await fetch(`${API_BASE}${endpoint}`, {
     ...options,
     headers,
-    credentials: 'include',
+    credentials: remote ? 'omit' : 'include',
   });
 
   const data = await res.json().catch(() => ({}));
